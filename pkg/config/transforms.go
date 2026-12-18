@@ -196,29 +196,42 @@ func (e *EngineTransform) validate() error {
 			return errors.Errorf("substring_lookup[%d].result is required", i)
 		}
 	}
-	if e.FromVersionMajor != nil {
-		if len(e.FromVersionMajor.Majors) == 0 {
-			return errors.New("from_version_major.majors must not be empty")
+	if err := e.FromVersionMajor.validate(); err != nil {
+		return err
+	}
+	return e.FromVersionPrefix.validate()
+}
+
+func (op *FromVersionMajorOp) validate() error {
+	if op == nil {
+		return nil
+	}
+	if len(op.Majors) == 0 {
+		return errors.New("from_version_major.majors must not be empty")
+	}
+	if op.Default == "" {
+		return errors.New("from_version_major.default is required")
+	}
+	return nil
+}
+
+func (op *FromVersionPrefixOp) validate() error {
+	if op == nil {
+		return nil
+	}
+	if len(op.Prefixes) == 0 {
+		return errors.New("from_version_prefix.prefixes must not be empty")
+	}
+	for prefix, engine := range op.Prefixes {
+		if prefix == "" {
+			return errors.New("from_version_prefix.prefixes must not contain an empty prefix")
 		}
-		if e.FromVersionMajor.Default == "" {
-			return errors.New("from_version_major.default is required")
+		if engine == "" {
+			return errors.Errorf("from_version_prefix.prefixes[%q] needs an engine", prefix)
 		}
 	}
-	if e.FromVersionPrefix != nil {
-		if len(e.FromVersionPrefix.Prefixes) == 0 {
-			return errors.New("from_version_prefix.prefixes must not be empty")
-		}
-		for prefix, engine := range e.FromVersionPrefix.Prefixes {
-			if prefix == "" {
-				return errors.New("from_version_prefix.prefixes must not contain an empty prefix")
-			}
-			if engine == "" {
-				return errors.Errorf("from_version_prefix.prefixes[%q] needs an engine", prefix)
-			}
-		}
-		if e.FromVersionPrefix.Default == "" {
-			return errors.New("from_version_prefix.default is required")
-		}
+	if op.Default == "" {
+		return errors.New("from_version_prefix.default is required")
 	}
 	return nil
 }
