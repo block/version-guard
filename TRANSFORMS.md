@@ -85,6 +85,10 @@ transforms:
       majors:
         "<major>": "<engine>"
       default: "<fallback-engine>"
+    from_version_prefix:
+      prefixes:
+        "<raw-version-prefix>": "<engine>"
+      default: "<fallback-engine>"
 ```
 
 | Field | Op | Args | Example use |
@@ -94,7 +98,8 @@ transforms:
 | `transforms.engine` | `constant` | `str` | Lambda (always `aws-lambda`) |
 | `transforms.engine` | `default_if_empty` | `str` | EKS (no engine column → `eks`) |
 | `transforms.engine` | `substring_lookup` | `[{contains, result}]` | Aurora (`AuroraPostgreSQL` → `aurora-postgresql`) |
-| `transforms.engine` | `from_version_major` | `{majors, default}` | OpenSearch (5/6/7 → `elasticsearch`, else → `opensearch`) |
+| `transforms.engine` | `from_version_major` | `{majors, default}` | Engine implied by the version's major component |
+| `transforms.engine` | `from_version_prefix` | `{prefixes, default}` | OpenSearch (`Elasticsearch_1.5` → `elasticsearch`, `OpenSearch_2.3` → `opensearch`) |
 
 If a resource has no `transforms` block, the parser:
 
@@ -238,7 +243,35 @@ transforms:
 | `""` | — | `opensearch` (default) |
 
 **When to use:** the engine is a function of the version (legacy/modern split).
-**When not to use:** the engine is a column value (use `substring_lookup` or none).
+**When not to use:** the engine is a column value (use `substring_lookup` or none), or majors are shared between engines (use `from_version_prefix`).
+
+#### `from_version_prefix`
+
+Look up the engine from a leading prefix of the **raw** version column, i.e. before the version transform runs. Use this when the engine is encoded as a prefix that `strip_prefixes` removes and the engines reuse the same major numbers.
+
+```yaml
+transforms:
+  engine:
+    from_version_prefix:
+      prefixes:
+        "Elasticsearch_": "elasticsearch"
+        "OpenSearch_": "opensearch"
+      default: "opensearch"
+```
+
+- Prefix matching is case-sensitive, like `strip_prefixes`; when several prefixes match, the longest wins.
+- `default` is the fallback engine when no prefix matches (or the version is empty).
+- The derived engine can also select the endoflife.date product: set `eol.product_by_engine` (for example `elasticsearch: amazon-elasticsearch`) so each engine is looked up against its own product; engines not listed use `eol.product`.
+
+| Raw version | Output |
+|---|---|
+| `Elasticsearch_1.5` | `elasticsearch` |
+| `Elasticsearch_7.10` | `elasticsearch` |
+| `OpenSearch_2.3` | `opensearch` |
+| `2.13` (no prefix) | `opensearch` (default) |
+
+**When to use:** the engine is named by a prefix on the version and major numbers overlap between engines (Elasticsearch 1.5/2.3 vs OpenSearch 1.x/2.x).
+**When not to use:** the version has no engine prefix (use `from_version_major`).
 
 ---
 
@@ -246,7 +279,7 @@ transforms:
 
 - A resource can declare both `transforms.version` and `transforms.engine` — they're independent.
 - Within `transforms.version` you may set **at most one** of `strip_prefixes`, `extract_json_field`. Setting both is rejected at config-load time.
-- Within `transforms.engine` you may set **at most one** of `constant`, `default_if_empty`, `substring_lookup`, `from_version_major`. Setting more than one is rejected at config-load time.
+- Within `transforms.engine` you may set **at most one** of `constant`, `default_if_empty`, `substring_lookup`, `from_version_major`, `from_version_prefix`. Setting more than one is rejected at config-load time.
 - The version transform always runs first, so the engine transform's `from_version_major` op sees the post-transform version.
 
 ---
@@ -256,10 +289,11 @@ transforms:
 The loader validates the transforms block at startup so YAML mistakes fail fast (before any scan starts) instead of mid-scan with a confusing error. Specifically:
 
 - Multiple version ops set at once → `set at most one of strip_prefixes, extract_json_field`.
-- Multiple engine ops set at once → `set at most one of constant, default_if_empty, substring_lookup, from_version_major`.
+- Multiple engine ops set at once → `set at most one of constant, default_if_empty, substring_lookup, from_version_major, from_version_prefix`.
 - `extract_json_field` missing `from_column` or `field`.
 - `substring_lookup` rule with empty `contains` or empty `result`.
 - `from_version_major` missing `default` or `majors`.
+- `from_version_prefix` missing `default` or `prefixes`, or with an empty prefix or engine.
 
 These rules are exercised by `TestValidateConfig_Transforms` in `pkg/config/loader_test.go`.
 
@@ -313,9 +347,9 @@ EKS reports have no engine column. The engine is implicitly `eks`.
       default_if_empty: "eks"
 ```
 
-### OpenSearch — `strip_prefixes` + `from_version_major`
+### OpenSearch — `strip_prefixes` + `from_version_prefix`
 
-OpenSearch reports versions like `OpenSearch_2.13` and `Elasticsearch_7.10`. Strip the prefix, then derive the engine from the major.
+OpenSearch reports versions like `OpenSearch_2.13` and `Elasticsearch_7.10`. Derive the engine from the prefix (Elasticsearch and OpenSearch reuse the same major numbers, so the major cannot tell them apart), then strip it.
 
 ```yaml
 - id: opensearch
@@ -327,12 +361,15 @@ OpenSearch reports versions like `OpenSearch_2.13` and `Elasticsearch_7.10`. Str
     version:
       strip_prefixes: ["OpenSearch_", "Elasticsearch_"]
     engine:
-      from_version_major:
-        majors:
-          "5": "elasticsearch"
-          "6": "elasticsearch"
-          "7": "elasticsearch"
+      from_version_prefix:
+        prefixes:
+          "Elasticsearch_": "elasticsearch"
+          "OpenSearch_": "opensearch"
         default: "opensearch"
+  eol:
+    product: amazon-opensearch
+    product_by_engine:
+      elasticsearch: amazon-elasticsearch
 ```
 
 ### Lambda — `extract_json_field` + `constant`

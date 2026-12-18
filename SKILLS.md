@@ -177,14 +177,14 @@ Reference outputs the skill produces for each canonical shape live alongside
 it under
 [skills/add-version-guard-resource/examples/](skills/add-version-guard-resource/examples/).
 
-### Example 1: OpenSearch — `strip_prefixes` + `from_version_major`
+### Example 1: OpenSearch — `strip_prefixes` + `from_version_prefix`
 
 **Request:** `Use the add-version-guard-resource skill to add OpenSearch support`
 
-The skill validates EOL coverage on `amazon-opensearch` and `elasticsearch`,
+The skill validates EOL coverage on `amazon-opensearch` and `amazon-elasticsearch`,
 auto-detects the Wiz `versionDetails.version` column shape (`OpenSearch_2.13`,
 `Elasticsearch_7.10`), and generates a resource block that strips the prefix
-and derives the engine from the major version. The final YAML matches what
+and derives the engine from that prefix. The final YAML matches what
 ships in [pkg/config/defaults/resources.yaml](pkg/config/defaults/resources.yaml)
 under `id: opensearch`.
 

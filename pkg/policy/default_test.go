@@ -430,3 +430,31 @@ func containsHelper(s, substr string) bool {
 func datePtr(t time.Time) *time.Time {
 	return &t
 }
+
+func TestDefaultPolicy_PredatedVersionIsRedWithExplanation(t *testing.T) {
+	policy := NewDefaultPolicy()
+	resource := &types.Resource{Engine: "aurora-postgresql", CurrentVersion: "10.7"}
+	lifecycle := &types.VersionLifecycle{
+		Version:            "10.7",
+		Engine:             "aurora-postgresql",
+		IsEOL:              true,
+		OldestTrackedMajor: "11",
+	}
+
+	status := policy.Classify(resource, lifecycle)
+
+	assert.Equal(t, types.StatusRed, status)
+	assert.Equal(t,
+		"Version 10.7 of aurora-postgresql predates the oldest tracked lifecycle (major 11); treated as end-of-life",
+		policy.GetMessage(resource, lifecycle, status))
+	assert.Empty(t, UnknownCause(resource, lifecycle, status))
+}
+
+func TestDefaultPolicy_GetMessage_RedEOLWithDateIgnoresPredatedWording(t *testing.T) {
+	policy := NewDefaultPolicy()
+	resource := &types.Resource{Engine: "aurora-mysql", CurrentVersion: "5.6.10a"}
+	eolDate := time.Date(2024, 11, 1, 0, 0, 0, 0, time.UTC)
+	lifecycle := &types.VersionLifecycle{Version: "5.6", IsEOL: true, EOLDate: &eolDate}
+
+	assert.Contains(t, policy.GetMessage(resource, lifecycle, types.StatusRed), "past End-of-Life")
+}

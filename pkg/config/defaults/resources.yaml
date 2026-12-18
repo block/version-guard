@@ -27,7 +27,8 @@ version: v1
 #   transforms.engine.constant:            str         (Lambda)
 #   transforms.engine.default_if_empty:    str         (EKS)
 #   transforms.engine.substring_lookup:    [{contains, result}, ...]  (Aurora)
-#   transforms.engine.from_version_major:  {majors, default}  (OpenSearch)
+#   transforms.engine.from_version_major:  {majors, default}
+#   transforms.engine.from_version_prefix: {prefixes, default}  (OpenSearch)
 #
 # Resources without a transforms block use raw column values; engine
 # is lowercased+trimmed by default.
@@ -234,18 +235,23 @@ resources:
         # engine prefix so endoflife.date receives the bare version.
         strip_prefixes: ["OpenSearch_", "Elasticsearch_"]
       engine:
-        # OpenSearch forked from Elasticsearch at 7.10. Major versions
-        # 5/6/7 are still managed as Elasticsearch on endoflife.date;
-        # 1/2/3+ are OpenSearch.
-        from_version_major:
-          majors:
-            "5": "elasticsearch"
-            "6": "elasticsearch"
-            "7": "elasticsearch"
+        # Wiz prefixes the version with the engine ("Elasticsearch_1.5",
+        # "OpenSearch_2.3"). The prefix is the only reliable signal because
+        # both engines reuse major numbers 1/2, so derive the engine from
+        # the raw version before the version transform strips it.
+        from_version_prefix:
+          prefixes:
+            "Elasticsearch_": "elasticsearch"
+            "OpenSearch_": "opensearch"
           default: "opensearch"
     eol:
       provider: endoflife-date
       product: amazon-opensearch
+      # Elasticsearch (1.5, 2.3, 5-7) has no matching cycles in
+      # amazon-opensearch; route the engines emitted by transforms.engine
+      # above to the matching product.
+      product_by_engine:
+        elasticsearch: amazon-elasticsearch
       schema: standard
 
   - id: rds-mysql

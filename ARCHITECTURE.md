@@ -5,10 +5,7 @@
 **Production-Tested Resources** (config-driven, zero code changes needed; all
 ten ship in `pkg/config/defaults/resources.yaml` and run live at Block):
 
-- ✅ **Aurora MySQL** — production tested via the
-  [`deploy/endoflife-override`](./deploy/endoflife-override/) shim while
-  [endoflife.date#9534](https://github.com/endoflife-date/endoflife.date/pull/9534)
-  is still open upstream
+- ✅ **Aurora MySQL**
 - ✅ **Aurora PostgreSQL**
 - ✅ **EKS** — policy classification working (standard / extended support split)
 - ✅ **ElastiCache (Redis / Valkey / Memcached)**
@@ -306,7 +303,7 @@ type Provider interface {
 ```
 
 **Implementations:**
-- `endoflife.Provider` - endoflife.date HTTP API (config-driven via `eol.product`, `eol.schema`, and optional `eol.lifecycle`)
+- `endoflife.Provider` - endoflife.date HTTP API (config-driven via `eol.product`, optional `eol.product_by_engine`, `eol.schema`, and optional `eol.lifecycle`)
 - `mock.EOLProvider` - For testing
 
 **Single-Source Strategy:**
@@ -351,6 +348,13 @@ Each snapshot finding's `eol` object preserves `unknown_cause`, `data_source`,
 `version_guard_detection_lifecycle_resources{resource_type,source}`. Engine
 and version are intentionally excluded from labels to avoid unbounded
 cardinality.
+
+A version whose major is strictly lower than every cycle the product tracks
+(for example Aurora PostgreSQL 10.x when the oldest cycle is 11) is reported
+as end-of-life (RED) with a message saying it predates the oldest tracked
+lifecycle, instead of UNKNOWN. The rule only applies when every cycle has a
+numeric major and none was skipped as malformed; otherwise the version stays
+UNKNOWN with cause `cycle_not_found`.
 
 Local overrides are governed by the machine-readable
 [`deploy/endoflife-override/manifest.json`](./deploy/endoflife-override/manifest.json).
@@ -797,6 +801,7 @@ narrow — no expressions, one named op per field. Full reference:
 **EOL Configuration:**
 - `provider`: Currently only `endoflife-date` supported
 - `product`: The endoflife.date product ID (e.g., `postgresql`, `amazon-eks`)
+- `product_by_engine`: Optional map of engine (after transforms) to a different endoflife.date product, for resource types whose engines are tracked separately (e.g. OpenSearch Service routes `elasticsearch` to `amazon-elasticsearch`); engines not listed use `product`
 - `schema`: EOL data semantics (`standard` or `declarative`)
 - `lifecycle`: Required for `schema: declarative`; maps upstream fields into deprecation, extended-support, and EOL boundaries
 

@@ -139,6 +139,20 @@ func TestValidateManifestReviewDueDateBoundary(t *testing.T) {
 	}
 }
 
+func TestValidateManifestWithoutOverrides(t *testing.T) {
+	root := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(root, "manifest.json"), []byte(`{"schema_version":1,"overrides":[]}`), 0o600))
+	require.NoError(t, os.MkdirAll(filepath.Join(root, "api"), 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(root, "api", ".gitkeep"), nil, 0o600))
+
+	var warnings bytes.Buffer
+	require.NoError(t, validateManifest(root, time.Date(2026, 8, 7, 0, 0, 0, 0, time.UTC), &warnings))
+	require.Empty(t, warnings.String())
+
+	require.NoError(t, os.WriteFile(filepath.Join(root, "api", "unlisted.json"), []byte("[]"), 0o600))
+	require.ErrorContains(t, validateManifest(root, time.Now().UTC(), &warnings), "has no manifest entry")
+}
+
 func TestRepositoryManifest(t *testing.T) {
 	var warnings bytes.Buffer
 	require.NoError(t, validateManifest(".", time.Now().UTC(), &warnings))
@@ -161,15 +175,46 @@ func mutateManifest(mutate func(*manifest)) func(*testing.T, string) {
 	}
 }
 
+// fixtureManifest and fixtureAPIFiles describe a self-contained override tree so
+// the validator tests do not depend on which overrides the repository ships.
+const fixtureManifest = `{
+  "schema_version": 1,
+  "overrides": [
+    {
+      "product": "amazon-aurora-mysql",
+      "path": "api/amazon-aurora-mysql.json",
+      "reason": "Product pending upstream inclusion",
+      "owner": "@example/platform",
+      "source_url": "https://github.com/endoflife-date/endoflife.date/pull/1",
+      "reviewed_on": "2026-08-05",
+      "review_due_on": "2026-09-04"
+    },
+    {
+      "product": "amazon-opensearch",
+      "path": "api/amazon-opensearch.json",
+      "reason": "Required cycles are missing upstream",
+      "owner": "@example/platform",
+      "source_url": "https://github.com/endoflife-date/endoflife.date/pull/2",
+      "reviewed_on": "2026-08-05",
+      "review_due_on": "2026-09-04"
+    }
+  ]
+}
+`
+
+var fixtureAPIFiles = map[string]string{
+	"api/amazon-aurora-mysql.json": `[{"cycle":"3","releaseDate":"2021-11-23","eol":"2028-04-30","extendedSupport":"2029-07-31"}]`,
+	"api/amazon-opensearch.json":   `[{"cycle":"2.19","releaseDate":"2025-04-30","eol":false,"extendedSupport":true}]`,
+}
+
 func copyRepositoryFixture(t *testing.T) string {
 	t.Helper()
 	root := t.TempDir()
-	for _, path := range []string{"manifest.json", "api/amazon-aurora-mysql.json", "api/amazon-opensearch.json"} {
-		data, err := os.ReadFile(path)
-		require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(root, "manifest.json"), []byte(fixtureManifest), 0o600))
+	for path, data := range fixtureAPIFiles {
 		destination := filepath.Join(root, path)
 		require.NoError(t, os.MkdirAll(filepath.Dir(destination), 0o700))
-		require.NoError(t, os.WriteFile(destination, data, 0o600))
+		require.NoError(t, os.WriteFile(destination, []byte(data), 0o600))
 	}
 	return root
 }

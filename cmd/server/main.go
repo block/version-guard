@@ -359,14 +359,13 @@ func (s *ServerCLI) Run(_ *kong.Context) error {
 		// Create EOL provider based on config
 		var eolProvider eol.Provider
 		if resourceCfg.EOL.Provider == "endoflife-date" {
-			provider, err := eolendoflife.NewProviderWithLifecycle(
-				eolHTTPClient,
-				resourceCfg.EOL.Product,
-				resourceCfg.EOL.Schema,
-				resourceCfg.EOL.Lifecycle,
-				cacheTTL,
-				logger,
-			)
+			// eol.product is the default product; eol.product_by_engine routes
+			// specific engines (e.g. Elasticsearch) to other products.
+			newProvider := func(product string) (*eolendoflife.Provider, error) {
+				return eolendoflife.NewProviderWithLifecycle(
+					eolHTTPClient, product, resourceCfg.EOL.Schema, resourceCfg.EOL.Lifecycle, cacheTTL, logger)
+			}
+			provider, err := eolendoflife.NewEngineRoutedProvider(newProvider, resourceCfg.EOL.Product, resourceCfg.EOL.ProductByEngine)
 			if err != nil {
 				return fmt.Errorf("failed to create EOL provider for %s: %w", resourceCfg.ID, err)
 			}

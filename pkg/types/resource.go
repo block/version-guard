@@ -155,6 +155,11 @@ type VersionLifecycle struct {
 
 	UnknownCause LifecycleUnknownCause
 
+	// OldestTrackedMajor is set when the version is older than every cycle
+	// the lifecycle source tracks, and holds the oldest tracked major. Such
+	// a lifecycle has IsEOL set but no EOL date.
+	OldestTrackedMajor string
+
 	// IsEOL indicates if the version is past End-of-Life
 	IsEOL bool
 

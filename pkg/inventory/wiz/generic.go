@@ -300,7 +300,9 @@ func (s *GenericInventorySource) parseResourceRow(
 	// as named operations in resources.yaml; see pkg/config/transforms.go.
 	// Order matters: version is computed first because the engine
 	// transform's from_version_major op depends on the post-transform
-	// version (OpenSearch's Elasticsearch-vs-OpenSearch detection).
+	// version. from_version_prefix (OpenSearch's Elasticsearch-vs-OpenSearch
+	// detection) instead reads the raw version, whose prefix the version
+	// transform strips.
 	version, skip := applyVersionTransform(
 		rawVersion,
 		s.config.Transforms.Version,
@@ -309,7 +311,7 @@ func (s *GenericInventorySource) parseResourceRow(
 	if skip {
 		return nil, nil
 	}
-	engine := applyEngineTransform(rawEngine, version, s.config.Transforms.Engine)
+	engine := applyEngineTransform(rawEngine, rawVersion, version, s.config.Transforms.Engine)
 
 	// Parse tags to extract service. s.column("tags") returns "" when
 	// YAML omits tags, in which case cols.col looks up the empty

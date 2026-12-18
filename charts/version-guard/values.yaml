@@ -42,7 +42,7 @@ volumes: []
 
 # Additional sidecar containers (e.g., EOL override proxy)
 # Example: nginx sidecar serving patched endoflife.date JSON for products
-# with pending upstream PRs (aurora-mysql, opensearch 3.3/3.5):
+# with pending upstream PRs:
 #
 # extraContainers:
 #   - name: eol-override
@@ -75,10 +75,8 @@ volumes: []
 #     configMap:
 #       name: eol-override
 #       items:
-#         - key: amazon-aurora-mysql.json
-#           path: amazon-aurora-mysql.json
-#         - key: amazon-opensearch.json
-#           path: amazon-opensearch.json
+#         - key: <product>.json
+#           path: <product>.json
 #
 # Then set EOL_BASE_URL=http://127.0.0.1:8082/api in env to use the sidecar.
 # Note: use 127.0.0.1 (not localhost) to avoid IPv6 resolution issues.

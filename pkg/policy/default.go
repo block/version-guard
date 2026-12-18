@@ -139,6 +139,9 @@ func (p *DefaultPolicy) isYellowStatus(lifecycle *types.VersionLifecycle) bool {
 func (p *DefaultPolicy) GetMessage(resource *types.Resource, lifecycle *types.VersionLifecycle, status types.Status) string {
 	switch status {
 	case types.StatusRed:
+		if isPredatedLifecycle(lifecycle) {
+			return getPredatedMessage(resource, lifecycle)
+		}
 		return p.getRedMessage(resource, lifecycle)
 	case types.StatusYellow:
 		return p.getYellowMessage(resource, lifecycle)
@@ -174,6 +177,19 @@ func (p *DefaultPolicy) getRedMessage(resource *types.Resource, lifecycle *types
 	}
 
 	return fmt.Sprintf("Version %s of %s requires immediate attention", resource.CurrentVersion, resource.Engine)
+}
+
+// isPredatedLifecycle reports a lifecycle synthesized for a version older
+// than every tracked cycle: it is EOL but has no EOL date to quote.
+func isPredatedLifecycle(lifecycle *types.VersionLifecycle) bool {
+	return lifecycle.IsEOL && lifecycle.OldestTrackedMajor != ""
+}
+
+func getPredatedMessage(resource *types.Resource, lifecycle *types.VersionLifecycle) string {
+	return fmt.Sprintf("Version %s of %s predates the oldest tracked lifecycle (major %s); treated as end-of-life",
+		resource.CurrentVersion,
+		resource.Engine,
+		lifecycle.OldestTrackedMajor)
 }
 
 func (p *DefaultPolicy) getYellowMessage(resource *types.Resource, lifecycle *types.VersionLifecycle) string {

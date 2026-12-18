@@ -47,7 +47,10 @@ URLs, and invalid lifecycle data fail validation. An expired review due date is
 warn-only so CI continues to run while making the overdue review visible.
 
 `manifest.json` is the machine-readable source of truth for current overrides.
-Update it whenever an override is added, reviewed, or removed.
+Update it whenever an override is added, reviewed, or removed. An empty
+`overrides` list is valid: every product is then proxied to upstream. Keep
+`api/.gitkeep` so the (otherwise empty) `api/` directory stays in version
+control and mountable.
 
 ## Configuration
 

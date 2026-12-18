@@ -3,6 +3,7 @@ package endoflife
 import (
 	"context"
 	"log/slog"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -44,6 +45,7 @@ type Provider struct {
 type cachedVersions struct {
 	versions        []*types.VersionLifecycle
 	malformedCycles []string
+	oldestMajor     *int // nil when "older than every cycle" cannot be decided; see oldestTrackedMajor
 	fetchedAt       time.Time
 	cachedAt        time.Time
 	dataSource      types.LifecycleDataSource
@@ -163,6 +165,9 @@ func (p *Provider) GetVersionLifecycle(ctx context.Context, engine, version stri
 			cause = types.LifecycleUnknownCauseMalformedCycle
 		}
 	}
+	if cause == types.LifecycleUnknownCauseCycleNotFound && predatesOldestCycle(cached, version) {
+		return predatedLifecycle(cached, engine, version, p.Name()), nil
+	}
 
 	// Version not found - return unknown lifecycle (empty Version signals missing data)
 	//
@@ -184,6 +189,33 @@ func (p *Provider) GetVersionLifecycle(ctx context.Context, engine, version stri
 		DataSource:   cached.dataSource,
 		UnknownCause: cause,
 	}, nil
+}
+
+// predatesOldestCycle reports whether version's major is strictly lower than
+// the major of every cycle the product tracks.
+func predatesOldestCycle(cached *cachedVersions, version string) bool {
+	if cached.oldestMajor == nil {
+		return false
+	}
+	major, ok := majorVersion(version)
+	return ok && major < *cached.oldestMajor
+}
+
+// predatedLifecycle describes a version older than anything the product
+// tracks. Such versions are long past end-of-life (endoflife.date drops old
+// cycles from a product once they are irrelevant), so it is reported as EOL
+// rather than as missing data. Version carries the resource's own version
+// because the policy matches lifecycles by version.
+func predatedLifecycle(cached *cachedVersions, engine, version, source string) *types.VersionLifecycle {
+	return &types.VersionLifecycle{
+		Version:            version,
+		Engine:             engine,
+		IsEOL:              true,
+		OldestTrackedMajor: strconv.Itoa(*cached.oldestMajor),
+		Source:             source,
+		FetchedAt:          cached.fetchedAt,
+		DataSource:         cached.dataSource,
+	}
 }
 
 func lifecycleWithMetadata(lifecycle *types.VersionLifecycle, engine string, cached *cachedVersions) *types.VersionLifecycle {
@@ -300,7 +332,8 @@ func (p *Provider) loadVersions(ctx context.Context, engine string) (*cachedVers
 		// Cache the result
 		p.mu.Lock()
 		entry := &cachedVersions{versions: versions, malformedCycles: malformedCycles,
-			fetchedAt: cyclesResult.FetchedAt, cachedAt: time.Now(), dataSource: cyclesResult.DataSource}
+			oldestMajor: oldestTrackedMajor(versions, malformedCycles),
+			fetchedAt:   cyclesResult.FetchedAt, cachedAt: time.Now(), dataSource: cyclesResult.DataSource}
 		p.cache[cacheKey] = entry
 		p.mu.Unlock()
 

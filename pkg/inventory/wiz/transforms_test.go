@@ -167,8 +167,11 @@ func TestApplyVersionTransform(t *testing.T) {
 //     to canonical engine names. Lowercase+trim
 //     is applied before matching, so YAML rules
 //     can stay all-lowercase.
-//   - from_version_major: OpenSearch picks "elasticsearch" for ES
-//     5/6/7 (legacy) vs "opensearch" for 1/2/3+.
+//   - from_version_major: picks the engine from the post-transform
+//     version's major component.
+//   - from_version_prefix: OpenSearch picks "elasticsearch" for
+//     "Elasticsearch_*" vs "opensearch" for "OpenSearch_*" from the
+//     raw version, since both engines reuse majors 1/2.
 //
 // The "no transform" baseline (lowercase+trim) is exercised too to
 // pin behavior for resources without quirks.
@@ -177,17 +180,22 @@ func TestApplyEngineTransform(t *testing.T) {
 		{Contains: []string{"aurora", "mysql"}, Result: "aurora-mysql"},
 		{Contains: []string{"aurora", "postgres"}, Result: "aurora-postgresql"},
 	}
+	prefixOp := &config.FromVersionPrefixOp{
+		Prefixes: map[string]string{"Elasticsearch_": "elasticsearch", "OpenSearch_": "opensearch"},
+		Default:  "opensearch",
+	}
 	openSearchOp := &config.FromVersionMajorOp{
 		Majors:  map[string]string{"5": "elasticsearch", "6": "elasticsearch", "7": "elasticsearch"},
 		Default: "opensearch",
 	}
 
 	tests := []struct {
-		name      string
-		raw       string
-		version   string
-		transform *config.EngineTransform
-		want      string
+		name       string
+		raw        string
+		rawVersion string
+		version    string
+		transform  *config.EngineTransform
+		want       string
 	}{
 		{
 			name:      "nil transform lowercases and trims (RDS/ElastiCache baseline)",
@@ -255,11 +263,55 @@ func TestApplyEngineTransform(t *testing.T) {
 			transform: &config.EngineTransform{FromVersionMajor: openSearchOp},
 			want:      "opensearch",
 		},
+		{
+			name:       "from_version_prefix picks elasticsearch for Elasticsearch_1.5",
+			rawVersion: "Elasticsearch_1.5",
+			version:    "1.5",
+			transform:  &config.EngineTransform{FromVersionPrefix: prefixOp},
+			want:       "elasticsearch",
+		},
+		{
+			name:       "from_version_prefix picks elasticsearch for Elasticsearch_2.3",
+			rawVersion: "Elasticsearch_2.3",
+			version:    "2.3",
+			transform:  &config.EngineTransform{FromVersionPrefix: prefixOp},
+			want:       "elasticsearch",
+		},
+		{
+			name:       "from_version_prefix picks opensearch for OpenSearch_2.3",
+			rawVersion: "OpenSearch_2.3",
+			version:    "2.3",
+			transform:  &config.EngineTransform{FromVersionPrefix: prefixOp},
+			want:       "opensearch",
+		},
+		{
+			name:       "from_version_prefix falls back to default without a prefix",
+			rawVersion: "7.10",
+			version:    "7.10",
+			transform:  &config.EngineTransform{FromVersionPrefix: prefixOp},
+			want:       "opensearch",
+		},
+		{
+			name:       "from_version_prefix falls back to default on empty version",
+			rawVersion: "",
+			transform:  &config.EngineTransform{FromVersionPrefix: prefixOp},
+			want:       "opensearch",
+		},
+		{
+			name:       "from_version_prefix prefers the longest matching prefix",
+			rawVersion: "Elasticsearch_Legacy_1.5",
+			version:    "1.5",
+			transform: &config.EngineTransform{FromVersionPrefix: &config.FromVersionPrefixOp{
+				Prefixes: map[string]string{"Elasticsearch_": "elasticsearch", "Elasticsearch_Legacy_": "legacy"},
+				Default:  "opensearch",
+			}},
+			want: "legacy",
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := applyEngineTransform(tt.raw, tt.version, tt.transform)
+			got := applyEngineTransform(tt.raw, tt.rawVersion, tt.version, tt.transform)
 			assert.Equal(t, tt.want, got)
 		})
 	}
