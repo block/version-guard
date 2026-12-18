@@ -2,6 +2,7 @@ package wiz
 
 import (
 	"encoding/json"
+	"sort"
 	"strings"
 
 	"github.com/block/Version-Guard/pkg/config"
@@ -55,12 +56,15 @@ func applyVersionTransform(
 // (or "" if no such column was mapped). version is the post-transform
 // version from applyVersionTransform — needed by from_version_major,
 // which derives the engine from the version's major component.
+// rawVersion is the version column before any transform — needed by
+// from_version_prefix, which reads the engine from a prefix such as
+// "Elasticsearch_" that the version transform strips.
 //
 // Baseline behavior when no transform is set: lowercase + trim. This
 // preserves the previous Go-side normalizeEngine baseline so resources
 // that never had carve-outs (RDS, ElastiCache) keep producing the
 // same lowercased engine strings without needing a no-op YAML block.
-func applyEngineTransform(rawEngine, version string, t *config.EngineTransform) string {
+func applyEngineTransform(rawEngine, rawVersion, version string, t *config.EngineTransform) string {
 	normalized := strings.ToLower(strings.TrimSpace(rawEngine))
 
 	if t == nil {
@@ -77,6 +81,10 @@ func applyEngineTransform(rawEngine, version string, t *config.EngineTransform) 
 
 	if t.FromVersionMajor != nil {
 		return engineFromVersionMajor(version, t.FromVersionMajor)
+	}
+
+	if t.FromVersionPrefix != nil {
+		return engineFromVersionPrefix(rawVersion, t.FromVersionPrefix)
 	}
 
 	if len(t.SubstringLookup) > 0 {
@@ -150,6 +158,30 @@ func engineFromVersionMajor(version string, op *config.FromVersionMajorOp) strin
 	major := strings.SplitN(version, ".", 2)[0]
 	if engine, ok := op.Majors[major]; ok {
 		return engine
+	}
+	return op.Default
+}
+
+// engineFromVersionPrefix looks up the longest op.Prefixes entry that
+// rawVersion starts with. No match (including an empty version) falls
+// back to op.Default. Longest-first keeps the result deterministic
+// when one prefix is a prefix of another.
+func engineFromVersionPrefix(rawVersion string, op *config.FromVersionPrefixOp) string {
+	rawVersion = strings.TrimSpace(rawVersion)
+	prefixes := make([]string, 0, len(op.Prefixes))
+	for prefix := range op.Prefixes {
+		prefixes = append(prefixes, prefix)
+	}
+	sort.Slice(prefixes, func(i, j int) bool {
+		if len(prefixes[i]) != len(prefixes[j]) {
+			return len(prefixes[i]) > len(prefixes[j])
+		}
+		return prefixes[i] < prefixes[j]
+	})
+	for _, prefix := range prefixes {
+		if strings.HasPrefix(rawVersion, prefix) {
+			return op.Prefixes[prefix]
+		}
 	}
 	return op.Default
 }

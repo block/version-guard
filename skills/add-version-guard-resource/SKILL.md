@@ -159,8 +159,8 @@ rather than mid-scan. Each resource self-declares its required set:
   - **lambda** — `transforms.engine.constant: "aws-lambda"`.
   - **eks** — `transforms.engine.default_if_empty: "eks"` (no
     engine column in EKS reports).
-  - **opensearch** — `transforms.engine.from_version_major: …`
-    (Elasticsearch ≤ 7.x vs OpenSearch).
+  - **opensearch** — `transforms.engine.from_version_prefix: …`
+    (`Elasticsearch_` vs `OpenSearch_` version prefix).
 
 **`field_mappings`** — optional. Missing values produce empty strings
 on the typed `Resource` (for typed keys: `tags`) or absent entries
@@ -300,6 +300,7 @@ chooser:
 | Default engine to a constant when the column is empty / unmapped | `transforms.engine.default_if_empty` |
 | Canonicalize a free-form engine column value | `transforms.engine.substring_lookup` |
 | Pick engine based on the version's major (legacy/modern split) | `transforms.engine.from_version_major` |
+| Pick engine from an engine prefix on the raw version (`Elasticsearch_1.5`) | `transforms.engine.from_version_prefix` |
 | The raw column already matches | _no transforms block; baseline lowercases+trims engine_ |
 
 **At most one operation per field** is allowed. The loader rejects
@@ -327,7 +328,7 @@ Example for OpenSearch (uses both a version transform and an engine transform):
       source: wiz
       native_type_pattern: "elasticSearchService|OpenSearch Domain"
       required_mappings:
-        # engine is produced by transforms.engine.from_version_major,
+        # engine is produced by transforms.engine.from_version_prefix,
         # so it's NOT required here.
         resource_id: "externalId"
         version: "versionDetails.version"
@@ -340,11 +341,10 @@ Example for OpenSearch (uses both a version transform and an engine transform):
       version:
         strip_prefixes: ["OpenSearch_", "Elasticsearch_"]
       engine:
-        from_version_major:
-          majors:
-            "5": "elasticsearch"
-            "6": "elasticsearch"
-            "7": "elasticsearch"
+        from_version_prefix:
+          prefixes:
+            "Elasticsearch_": "elasticsearch"
+            "OpenSearch_": "opensearch"
           default: "opensearch"
     eol:
       provider: endoflife-date

@@ -566,6 +566,40 @@ func TestValidateConfig_Transforms(t *testing.T) {
 		assert.Contains(t, err.Error(), "from_version_major.default is required")
 	})
 
+	t.Run("from_version_prefix validation", func(t *testing.T) {
+		tests := []struct {
+			name    string
+			op      *FromVersionPrefixOp
+			wantErr string
+		}{
+			{name: "valid", op: &FromVersionPrefixOp{Prefixes: map[string]string{"Elasticsearch_": "elasticsearch"}, Default: "opensearch"}},
+			{name: "requires default", op: &FromVersionPrefixOp{Prefixes: map[string]string{"Elasticsearch_": "elasticsearch"}}, wantErr: "from_version_prefix.default is required"},
+			{name: "requires prefixes", op: &FromVersionPrefixOp{Default: "opensearch"}, wantErr: "from_version_prefix.prefixes must not be empty"},
+			{name: "rejects empty prefix", op: &FromVersionPrefixOp{Prefixes: map[string]string{"": "elasticsearch"}, Default: "opensearch"}, wantErr: "empty prefix"},
+			{name: "rejects empty engine", op: &FromVersionPrefixOp{Prefixes: map[string]string{"Elasticsearch_": ""}, Default: "opensearch"}, wantErr: "needs an engine"},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				err := validateConfig(base(TransformsConfig{Engine: &EngineTransform{FromVersionPrefix: tt.op}}))
+				if tt.wantErr == "" {
+					assert.NoError(t, err)
+					return
+				}
+				require.Error(t, err)
+				assert.Contains(t, err.Error(), tt.wantErr)
+			})
+		}
+	})
+
+	t.Run("from_version_prefix cannot combine with another engine op", func(t *testing.T) {
+		err := validateConfig(base(TransformsConfig{Engine: &EngineTransform{
+			Constant:          "x",
+			FromVersionPrefix: &FromVersionPrefixOp{Prefixes: map[string]string{"a_": "b"}, Default: "c"},
+		}}))
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "from_version_prefix")
+	})
+
 	t.Run("valid lambda-style config passes", func(t *testing.T) {
 		err := validateConfig(base(TransformsConfig{
 			Version: &VersionTransform{

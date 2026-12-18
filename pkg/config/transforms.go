@@ -89,6 +89,13 @@ type EngineTransform struct {
 	// OpenSearch (1/2/3+). Default is the fallback engine when no
 	// major matches.
 	FromVersionMajor *FromVersionMajorOp `yaml:"from_version_major,omitempty"`
+
+	// FromVersionPrefix derives the engine from a leading prefix of
+	// the RAW version column (before any version transform strips
+	// it). Used by OpenSearch, where Wiz reports "Elasticsearch_1.5"
+	// vs "OpenSearch_2.3": the prefix is the only reliable engine
+	// signal because the two engines reuse the same major numbers.
+	FromVersionPrefix *FromVersionPrefixOp `yaml:"from_version_prefix,omitempty"`
 }
 
 // SubstringLookupRule says "if every entry in Contains appears in
@@ -106,6 +113,14 @@ type SubstringLookupRule struct {
 type FromVersionMajorOp struct {
 	Majors  map[string]string `yaml:"majors"`
 	Default string            `yaml:"default"`
+}
+
+// FromVersionPrefixOp maps a prefix of the raw version string to an
+// engine name. The longest matching prefix wins; Default is used when
+// no prefix matches (or the version is empty).
+type FromVersionPrefixOp struct {
+	Prefixes map[string]string `yaml:"prefixes"`
+	Default  string            `yaml:"default"`
 }
 
 // validate enforces "at most one named op per field". This catches
@@ -167,8 +182,11 @@ func (e *EngineTransform) validate() error {
 	if e.FromVersionMajor != nil {
 		count++
 	}
+	if e.FromVersionPrefix != nil {
+		count++
+	}
 	if count > 1 {
-		return errors.New("set at most one of constant, default_if_empty, substring_lookup, from_version_major")
+		return errors.New("set at most one of constant, default_if_empty, substring_lookup, from_version_major, from_version_prefix")
 	}
 	for i, rule := range e.SubstringLookup {
 		if len(rule.Contains) == 0 {
@@ -184,6 +202,22 @@ func (e *EngineTransform) validate() error {
 		}
 		if e.FromVersionMajor.Default == "" {
 			return errors.New("from_version_major.default is required")
+		}
+	}
+	if e.FromVersionPrefix != nil {
+		if len(e.FromVersionPrefix.Prefixes) == 0 {
+			return errors.New("from_version_prefix.prefixes must not be empty")
+		}
+		for prefix, engine := range e.FromVersionPrefix.Prefixes {
+			if prefix == "" {
+				return errors.New("from_version_prefix.prefixes must not contain an empty prefix")
+			}
+			if engine == "" {
+				return errors.Errorf("from_version_prefix.prefixes[%q] needs an engine", prefix)
+			}
+		}
+		if e.FromVersionPrefix.Default == "" {
+			return errors.New("from_version_prefix.default is required")
 		}
 	}
 	return nil

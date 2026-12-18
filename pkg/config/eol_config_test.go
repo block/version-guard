@@ -51,14 +51,14 @@ func TestLoadResourcesConfig_EmbeddedOpenSearchRoutesElasticsearch(t *testing.T)
 	}
 	require.NotNil(t, opensearch)
 
-	engines := opensearch.Transforms.Engine.FromVersionMajor
+	engines := opensearch.Transforms.Engine.FromVersionPrefix
 	require.NotNil(t, engines)
 	assert.Equal(t, "amazon-opensearch", opensearch.EOL.Product, "OpenSearch stays the default product")
-	for _, major := range []string{"5", "6", "7"} {
-		engine := engines.Majors[major]
-		assert.Equal(t, "amazon-elasticsearch", opensearch.EOL.ProductByEngine[engine],
-			"major %s maps to engine %q which must route to amazon-elasticsearch", major, engine)
-	}
+	engine := engines.Prefixes["Elasticsearch_"]
+	assert.Equal(t, "amazon-elasticsearch", opensearch.EOL.ProductByEngine[engine],
+		"the Elasticsearch_ prefix maps to engine %q which must route to amazon-elasticsearch", engine)
+	assert.NotContains(t, opensearch.EOL.ProductByEngine, engines.Prefixes["OpenSearch_"],
+		"the OpenSearch engine must keep resolving against the default product")
 	assert.NotContains(t, opensearch.EOL.ProductByEngine, engines.Default,
 		"the default engine must keep resolving against the default product")
 }
