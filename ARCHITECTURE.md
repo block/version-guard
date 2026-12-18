@@ -349,6 +349,13 @@ Each snapshot finding's `eol` object preserves `unknown_cause`, `data_source`,
 and version are intentionally excluded from labels to avoid unbounded
 cardinality.
 
+A version whose major is strictly lower than every cycle the product tracks
+(for example Aurora PostgreSQL 10.x when the oldest cycle is 11) is reported
+as end-of-life (RED) with a message saying it predates the oldest tracked
+lifecycle, instead of UNKNOWN. The rule only applies when every cycle has a
+numeric major and none was skipped as malformed; otherwise the version stays
+UNKNOWN with cause `cycle_not_found`.
+
 Local overrides are governed by the machine-readable
 [`deploy/endoflife-override/manifest.json`](./deploy/endoflife-override/manifest.json).
 The [override policy and validation workflow](./deploy/endoflife-override/README.md)

@@ -12,9 +12,9 @@ import (
 // recordingClient serves fixed cycles per product and records which products
 // were requested.
 type recordingClient struct {
-	mu        sync.Mutex
 	cycles    map[string][]*ProductCycle
 	requested []string
+	mu        sync.Mutex
 }
 
 func (c *recordingClient) GetProductCycles(_ context.Context, product string) (ProductCyclesResult, error) {
@@ -54,7 +54,7 @@ func TestEngineRoutedProvider_GetVersionLifecycle(t *testing.T) {
 		{name: "routed engine prefix match", engine: "elasticsearch", version: "7.10.2", wantProduct: "amazon-elasticsearch", wantKnown: true},
 		{name: "engine match is case-insensitive", engine: "Elasticsearch", version: "7.10", wantProduct: "amazon-elasticsearch", wantKnown: true},
 		{name: "unlisted engine uses the default product", engine: "opensearch", version: "2.13", wantProduct: "amazon-opensearch", wantKnown: true},
-		{name: "routed engine does not see default product cycles", engine: "elasticsearch", version: "2.13", wantProduct: "amazon-elasticsearch"},
+		{name: "routed engine does not see default product cycles", engine: "elasticsearch", version: "7.9", wantProduct: "amazon-elasticsearch"},
 		{name: "default engine does not see routed product cycles", engine: "opensearch", version: "7.10", wantProduct: "amazon-opensearch"},
 	}
 
