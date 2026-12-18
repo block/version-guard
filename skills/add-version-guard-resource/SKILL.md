@@ -349,12 +349,15 @@ Example for OpenSearch (uses both a version transform and an engine transform):
     eol:
       provider: endoflife-date
       product: amazon-opensearch
+      product_by_engine:           # engines tracked under another product
+        elasticsearch: amazon-elasticsearch
       schema: standard
 ```
 
 **Key points**:
 - Resource `id` is the key in `WIZ_REPORT_IDS` environment variable
 - Append as new entry, don't overwrite existing resources
+- Use `product_by_engine` only when one resource spans engines that endoflife.date tracks as separate products; `product` remains the default for unlisted engines
 - Use `schema: standard` unless resource has non-standard semantics (see Step 4)
 - Transforms are optional — omit the block entirely when the raw column values are already canonical
 

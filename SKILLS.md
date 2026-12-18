@@ -181,7 +181,7 @@ it under
 
 **Request:** `Use the add-version-guard-resource skill to add OpenSearch support`
 
-The skill validates EOL coverage on `amazon-opensearch` and `elasticsearch`,
+The skill validates EOL coverage on `amazon-opensearch` and `amazon-elasticsearch`,
 auto-detects the Wiz `versionDetails.version` column shape (`OpenSearch_2.13`,
 `Elasticsearch_7.10`), and generates a resource block that strips the prefix
 and derives the engine from the major version. The final YAML matches what

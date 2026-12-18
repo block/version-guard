@@ -81,6 +81,9 @@ func validateConfig(config *ResourcesConfig) error {
 		if resource.EOL.Product == "" {
 			return errors.Errorf("resource[%d]: eol.product is required", i)
 		}
+		if err := resource.EOL.validateProductByEngine(); err != nil {
+			return errors.Wrapf(err, "resource[%d] %q", i, resource.ID)
+		}
 		if err := validateEOLConfig(resource); err != nil {
 			return errors.Wrapf(err, "resource[%d] %q", i, resource.ID)
 		}

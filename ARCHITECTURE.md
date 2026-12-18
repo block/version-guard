@@ -303,7 +303,7 @@ type Provider interface {
 ```
 
 **Implementations:**
-- `endoflife.Provider` - endoflife.date HTTP API (config-driven via `eol.product`, `eol.schema`, and optional `eol.lifecycle`)
+- `endoflife.Provider` - endoflife.date HTTP API (config-driven via `eol.product`, optional `eol.product_by_engine`, `eol.schema`, and optional `eol.lifecycle`)
 - `mock.EOLProvider` - For testing
 
 **Single-Source Strategy:**
@@ -794,6 +794,7 @@ narrow — no expressions, one named op per field. Full reference:
 **EOL Configuration:**
 - `provider`: Currently only `endoflife-date` supported
 - `product`: The endoflife.date product ID (e.g., `postgresql`, `amazon-eks`)
+- `product_by_engine`: Optional map of engine (after transforms) to a different endoflife.date product, for resource types whose engines are tracked separately (e.g. OpenSearch Service routes `elasticsearch` to `amazon-elasticsearch`); engines not listed use `product`
 - `schema`: EOL data semantics (`standard` or `declarative`)
 - `lifecycle`: Required for `schema: declarative`; maps upstream fields into deprecation, extended-support, and EOL boundaries
 

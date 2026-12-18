@@ -1,6 +1,12 @@
 package config
 
-import "github.com/block/Version-Guard/pkg/eol/endoflife"
+import (
+	"strings"
+
+	"github.com/pkg/errors"
+
+	"github.com/block/Version-Guard/pkg/eol/endoflife"
+)
 
 // ResourcesConfig represents the root configuration structure
 type ResourcesConfig struct {
@@ -52,8 +58,35 @@ type InventoryConfig struct {
 //
 //nolint:govet // YAML field order chosen for readability of resources.yaml
 type EOLConfig struct {
-	Provider  string                                `yaml:"provider"`
-	Product   string                                `yaml:"product"`
-	Schema    string                                `yaml:"schema"`
-	Lifecycle *endoflife.DeclarativeLifecycleConfig `yaml:"lifecycle,omitempty"`
+	Provider string `yaml:"provider"`
+	Product  string `yaml:"product"`
+	// ProductByEngine optionally routes specific engines to a different
+	// endoflife.date product than Product, which stays the default for
+	// every engine not listed. Keys are the resource's engine value after
+	// transforms (case-insensitive). Use it when one resource type spans
+	// engines that endoflife.date tracks separately.
+	ProductByEngine map[string]string                     `yaml:"product_by_engine,omitempty"`
+	Schema          string                                `yaml:"schema"`
+	Lifecycle       *endoflife.DeclarativeLifecycleConfig `yaml:"lifecycle,omitempty"`
+}
+
+// validateProductByEngine rejects blank engines or products and engine keys
+// that collide once lower-cased, since routing matches engines
+// case-insensitively.
+func (e *EOLConfig) validateProductByEngine() error {
+	seen := make(map[string]struct{}, len(e.ProductByEngine))
+	for engine, product := range e.ProductByEngine {
+		key := strings.ToLower(strings.TrimSpace(engine))
+		if key == "" {
+			return errors.New("eol.product_by_engine has an empty engine")
+		}
+		if strings.TrimSpace(product) == "" {
+			return errors.Errorf("eol.product_by_engine[%q] has an empty product", engine)
+		}
+		if _, duplicate := seen[key]; duplicate {
+			return errors.Errorf("eol.product_by_engine has duplicate engine %q", key)
+		}
+		seen[key] = struct{}{}
+	}
+	return nil
 }

@@ -238,6 +238,7 @@ transforms:
 | `""` | — | `opensearch` (default) |
 
 **When to use:** the engine is a function of the version (legacy/modern split).
+The derived engine can also select the endoflife.date product: set `eol.product_by_engine` (for example `elasticsearch: amazon-elasticsearch`) so each engine is looked up against its own product; engines not listed use `eol.product`.
 **When not to use:** the engine is a column value (use `substring_lookup` or none).
 
 ---

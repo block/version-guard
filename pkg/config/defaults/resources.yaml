@@ -246,6 +246,10 @@ resources:
     eol:
       provider: endoflife-date
       product: amazon-opensearch
+      # Elasticsearch 5-7 has no cycles in amazon-opensearch; route the
+      # engines emitted by transforms.engine above to the matching product.
+      product_by_engine:
+        elasticsearch: amazon-elasticsearch
       schema: standard
 
   - id: rds-mysql
